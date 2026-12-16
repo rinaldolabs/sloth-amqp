@@ -47,9 +47,7 @@ const assertNoReservedHeaders = (
   if (!headers) return {};
   for (const key of Object.keys(headers)) {
     if (RESERVED_HEADERS.has(key) || (mandatory && key === publishIdHeader)) {
-      throw new SlothValidationError(
-        `headers.${key} is reserved by the Sloth wire protocol and cannot be overridden`,
-      );
+      throw new SlothValidationError(`headers.${key} is reserved and cannot be overridden`);
     }
   }
   return headers;
@@ -183,7 +181,7 @@ export interface DelaySender {
  * Uses `createConfirmChannel` so each publish awaits a broker ack — a `send`
  * that resolves means the broker has accepted the message, not just that it
  * was written to the local socket. A nack from the broker rejects the promise.
- * With `options.mandatory`, an unroutable request rejects too.
+ * An unroutable request rejects too, unless `options.mandatory` is `false`.
  */
 export const createDelaySender = (
   client: ChannelModel,
@@ -194,7 +192,7 @@ export const createDelaySender = (
   if (requestedMandatory !== undefined && typeof requestedMandatory !== 'boolean') {
     throw new SlothValidationError('mandatory must be a boolean when set');
   }
-  const mandatory = requestedMandatory === true;
+  const mandatory = requestedMandatory !== false;
   // Mandatory publishes awaiting their confirm, keyed by publish id. The broker
   // sends basic.return before the confirm of the same message, and amqplib
   // fails every pending confirm when a channel closes, which removes its ids.

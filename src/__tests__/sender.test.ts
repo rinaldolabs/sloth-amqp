@@ -390,9 +390,11 @@ describe('createDelaySender', () => {
       persistent: true,
       contentType: 'application/json',
       messageId: 'm-exact',
+      mandatory: true,
       headers: {
         'delay-until': FIXED_NOW_SEC + 30 * 60,
         target: 'amqp://test-service/test.key',
+        'x-sloth-publish-id': expect.any(String),
       },
     });
   });
@@ -1215,12 +1217,9 @@ describe('createDelaySender mandatory option', () => {
     vi.useRealTimers();
   });
 
-  it.each([
-    ['omitted', undefined],
-    ['false', { mandatory: false }],
-  ])('publishes exactly as before when mandatory is %s', async (_label, options) => {
+  it('publishes without mandatory or a publish id when mandatory is false', async () => {
     const { createDelaySender } = await import('../sender.js');
-    const promise = createDelaySender(mockClient as never, options).send(
+    const promise = createDelaySender(mockClient as never, { mandatory: false }).send(
       params({ messageId: 'm-1' }),
     );
     await flush();
@@ -1235,28 +1234,13 @@ describe('createDelaySender mandatory option', () => {
     await expect(promise).resolves.toBeUndefined();
   });
 
-  it.each([
-    ['omitted', undefined],
-    ['false', { mandatory: false }],
-  ])('passes a caller x-sloth-publish-id header through when mandatory is %s', async (_l, o) => {
+  it('passes a caller x-sloth-publish-id header through when mandatory is false', async () => {
     const { createDelaySender } = await import('../sender.js');
-    const promise = createDelaySender(mockClient as never, o).send(
+    const promise = createDelaySender(mockClient as never, { mandatory: false }).send(
       params({ headers: { 'x-sloth-publish-id': 'caller-value' } }),
     );
     await flush();
     expect(publishIdOf(0)).toBe('caller-value');
-    published[0]?.confirm(null);
-    await expect(promise).resolves.toBeUndefined();
-  });
-
-  it('treats null options from a JS caller as no options', async () => {
-    const { createDelaySender } = await import('../sender.js');
-    const promise = createDelaySender(mockClient as never, null as never).send(
-      params({ messageId: 'm-1' }),
-    );
-    await flush();
-    expect(published[0]?.options).not.toHaveProperty('mandatory');
-    expect(mockChannel.listenerCount('return')).toBe(0);
     published[0]?.confirm(null);
     await expect(promise).resolves.toBeUndefined();
   });
@@ -1270,11 +1254,11 @@ describe('createDelaySender mandatory option', () => {
     expect(mockCreateConfirmChannel).not.toHaveBeenCalled();
   });
 
-  it('rejects a caller x-sloth-publish-id header before any I/O when mandatory is on', async () => {
+  it('rejects a caller x-sloth-publish-id header before any I/O by default', async () => {
     const { createDelaySender } = await import('../sender.js');
     const { SlothValidationError } = await import('../errors.js');
     await expect(
-      createDelaySender(mockClient as never, { mandatory: true }).send(
+      createDelaySender(mockClient as never).send(
         params({ headers: { 'x-sloth-publish-id': 'caller-value' } }),
       ),
     ).rejects.toBeInstanceOf(SlothValidationError);
@@ -1300,10 +1284,14 @@ describe('createDelaySender mandatory option', () => {
     );
   });
 
-  it('rejects an unroutable send when the return precedes its confirm', async () => {
+  it.each([
+    ['options are omitted', undefined],
+    ['a JS caller passes null options', null as never],
+    ['mandatory is true', { mandatory: true }],
+  ])('rejects an unroutable send when %s', async (_label, options) => {
     const { createDelaySender } = await import('../sender.js');
     const { SlothPublishError } = await import('../errors.js');
-    const promise = createDelaySender(mockClient as never, { mandatory: true }).send(params());
+    const promise = createDelaySender(mockClient as never, options).send(params());
     promise.catch(() => undefined);
     await flush();
     mockChannel.emit('return', returnOf(publishIdOf(0)));

@@ -70,8 +70,9 @@ type SendDelayMessageBase<TData = unknown> = {
    * Extra AMQP headers merged onto the request. Sloth does not pass them on to
    * the consumer: put trace context (`traceparent`, `tracestate`) in `data`.
    *
-   * The headers `delay-until` and `target` are reserved by the Sloth wire
-   * protocol — passing them here throws before any AMQP work happens.
+   * `delay-until` and `target` are reserved, and so is `x-sloth-publish-id`
+   * unless {@link DelaySenderOptions.mandatory} is `false`: passing one makes
+   * `send` reject before any AMQP work happens.
    */
   headers?: Record<string, string | number | boolean>;
   /** Opt-in tap on the outbound message bytes. See {@link OnWireMessage}. */
@@ -99,12 +100,10 @@ export type SlothQueueType = 'classic' | 'quorum';
 /** Options for {@link createDelaySender}. */
 export interface DelaySenderOptions {
   /**
-   * Publish with AMQP `mandatory` so a request that no queue receives (Sloth
-   * not running on this broker yet, or its request queue expired) makes `send`
-   * reject with a `SlothPublishError` instead of resolving. Off by default: an
-   * unroutable request is then confirmed and dropped. When on, every publish
-   * carries an `x-sloth-publish-id` header, and passing that header in
-   * `params.headers` throws.
+   * Publish with AMQP `mandatory` and an `x-sloth-publish-id` header, so `send`
+   * rejects with a `SlothPublishError` when no queue receives the request (Sloth
+   * has not run on this broker yet, or its request queue expired). On by
+   * default. With `false`, an unroutable request is confirmed and dropped.
    */
   mandatory?: boolean;
 }

@@ -313,7 +313,7 @@ describe('publish path: createDelaySender produces the wire format Sloth expects
 });
 
 describe('publish path: mandatory', () => {
-  it('e. an unroutable request resolves by default and rejects with mandatory: true', async () => {
+  it('e. an unroutable request rejects by default and resolves with mandatory: false', async () => {
     const client = await slothConnect(amqpUrl);
     const send = (mandatory?: boolean): Promise<void> =>
       createDelaySender(client, mandatory === undefined ? {} : { mandatory }).send({
@@ -336,7 +336,7 @@ describe('publish path: mandatory', () => {
         10_000,
         () => `no queue bound to ${slothRequestExchangeName}`,
       );
-      await expect(send()).resolves.toBeUndefined();
+      await expect(send()).rejects.toThrow('unroutable');
       await expect(send(false)).resolves.toBeUndefined();
       await expect(send(true)).rejects.toThrow('unroutable');
 
@@ -345,6 +345,7 @@ describe('publish path: mandatory', () => {
       await channel.bindQueue(queue, slothRequestExchangeName, 'delay');
       await expect(send(true)).resolves.toBeUndefined();
       await expect(send()).resolves.toBeUndefined();
+      await expect(send(false)).resolves.toBeUndefined();
     } finally {
       await slothClose(client).catch(() => {});
     }

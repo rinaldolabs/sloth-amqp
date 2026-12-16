@@ -90,7 +90,7 @@ All variants are validated before any AMQP work happens: positive and finite num
 
 > **Publish timeout & duplicates.** Without `timeoutMs`/`signal`, `send` resolves only when the broker confirms (or the channel closes). On a black-hole partition (socket alive but no confirm) it can hang until heartbeats trip the channel — and **indefinitely** if the connection was opened with `heartbeat: 0`, which genuinely disables heartbeats on amqplib v2. Set `timeoutMs` to bound this. **A timed-out publish may still have reached the broker**, so sending again can deliver the message twice: make consumers idempotent. A timeout does not recreate the cached channel (the message may yet confirm); only a broker error/close does.
 
-> **Unroutable requests (opt-in `mandatory`).** By default a request that no queue receives (Sloth not running on this broker yet, or its request queue expired after 5 idle days) is confirmed and dropped, so `send` resolves. Pass `createDelaySender(client, { mandatory: true })` to make such a send reject with a `SlothPublishError` instead; this is worth turning on before switching to a fresh broker. With the option on, each publish carries an `x-sloth-publish-id` header (matching the broker's return to its confirm), and passing that header yourself throws. A `mandatory` value that is not a boolean throws `SlothValidationError` when the sender is created. A resolved send then means the request reached at least one queue and was confirmed, not that Sloth has processed it.
+> **Unroutable requests.** `send` rejects with a `SlothPublishError` when no queue receives the request: Sloth has not run on this broker yet, or its request queue expired after 5 idle days. A service that starts before Sloth on a fresh broker gets this error until Sloth is up. A resolved send means that a queue has the request, not that Sloth is running or that the message will find a [response queue](#operating-in-production) when it comes due. Pass `createDelaySender(client, { mandatory: false })` to have unroutable requests confirmed and dropped instead. A `mandatory` value that is not a boolean throws `SlothValidationError` when the sender is created.
 
 ### Listening for delivered messages
 
@@ -105,6 +105,7 @@ if (!amqpUrl) throw new Error('AMQP_URL must be set');
 interface Job {
   key: string;
   userId: string;
+  attempt?: number;
 }
 
 const dispatch = async (job: Job): Promise<void> => {
@@ -161,6 +162,36 @@ Optional fields on `setupDelayedMessageListener`:
 
 > **Supervision — the listener does not reconnect.** The listener owns an internal AMQP connection; if that connection drops (broker restart, heartbeat timeout), the broker closes the channel, or the consumer is cancelled server-side (queue deleted, node failover), the consumer is **dead** and no further messages arrive. The library logs the event and — if you passed `onClosed` — calls it exactly once with the reason (`'connection-closed'` | `'channel-closed'` | `'consumer-cancelled'`; never for your own `close()`). Production deployments must react: re-run `setupDelayedMessageListener` with backoff, or exit and let the orchestrator restart the process. Note that `ping()` probes the **sender's** connection, not the listener's — a dead listener does not fail your readiness probe by itself.
 
+### Retrying failed messages
+
+When a handler throws, its message is dead-lettered (best effort by default), or dropped if the queue has no dead-letter exchange. Set one with a [broker policy](https://www.rabbitmq.com/docs/dlx) and bind a queue to it. To retry a temporary failure, send the message through Sloth again:
+
+```ts
+onMessage: async (message) => {
+  const job = JSON.parse(message.content.toString()) as Job;
+  const attempt = job.attempt ?? 1;
+  try {
+    await dispatch(job); // same function as above
+  } catch (error) {
+    if (attempt >= 5 || !isTemporary(error)) throw error;
+    myLogger.warn('job failed, retrying', { attempt, reason: String(error) });
+    await send({
+      data: { ...job, attempt: attempt + 1 },
+      config: { ...config, routingKey: message.fields.routingKey },
+      logger: myLogger,
+      delaySeconds: 60 * 2 ** (attempt - 1),
+      timeoutMs: 10_000,
+    });
+  }
+},
+```
+
+This retries after 1, 2, 4 and 8 minutes. `isTemporary` is your own check, so bad input and unknown types fail at once. `send` needs your own `slothConnect` connection, because the listener's is internal.
+
+- **Keep the counter in `data`.** Sloth drops headers, so a counter there never increases and the job retries forever.
+- **Await the send and let its error escape.** Otherwise the job can be acked without a retry.
+- **Make handlers idempotent, with an ID in `data`.** A crash or timeout around the send can deliver a job twice.
+
 ### Health checks
 
 `ping(client, opts?)` is a cheap liveness probe — it opens a temporary channel, asserts that the Sloth request exchange is reachable, and closes the channel. Suitable for Kubernetes readiness/liveness endpoints and graceful-startup gates.
@@ -203,9 +234,9 @@ await send({
 });
 ```
 
-To continue the trace, add `trace` to the consumer's `Job` type and run the handler in the extracted context: `context.with(propagation.extract(context.active(), job.trace), () => dispatch(job))`. Use your own job ID to spot duplicates: the `cloudEvents:id` header on a delivery is new each time Sloth publishes.
+To continue the trace, add `trace` to the consumer's `Job` type and run the handler in the extracted context: `await context.with(propagation.extract(context.active(), job.trace), () => dispatch(job))`. Use your own job ID to spot duplicates: the `cloudEvents:id` header on a delivery is new each time Sloth publishes.
 
-The headers `delay-until` and `target` are reserved by the Sloth wire protocol — passing them throws before any AMQP work happens.
+The headers `delay-until` and `target` are reserved, and so is `x-sloth-publish-id` unless `mandatory` is `false`: passing one makes `send` reject with a `SlothValidationError` before any AMQP work happens.
 
 ### Wire-message tap
 
@@ -265,7 +296,7 @@ Every error this library throws extends `SlothError`, which carries a readonly `
 | Class                  | `code`             | Thrown when                                                                                                                                                                                                  |
 | ---------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `SlothValidationError` | `SLOTH_VALIDATION` | Invalid input caught at a boundary before any AMQP work (delay spec, config, `amqpUrl`, `queueExpiresMs`, `prefetch`, `timeoutMs`, reserved headers, non-serializable `data`). A caller bug — fix the input. |
-| `SlothPublishError`    | `SLOTH_PUBLISH`    | A publish failed — broker nack, channel open/assert failure, or a channel that died before the publisher was ready. The original amqplib/broker cause is chained on `error.cause`.                           |
+| `SlothPublishError`    | `SLOTH_PUBLISH`    | A publish failed — broker nack, a request no queue received, channel open/assert failure, or a channel that died before the publisher was ready. Any amqplib/broker cause is chained on `error.cause`.       |
 | `SlothTimeoutError`    | `SLOTH_TIMEOUT`    | A `send` exceeded its `timeoutMs` / `signal` deadline (see [Cancellation and timeouts](#cancellation-and-timeouts)).                                                                                         |
 | `SlothConnectError`    | `SLOTH_CONNECT`    | `slothConnect`, `ping`, or listener setup failed against the broker; the amqplib cause is chained on `error.cause`.                                                                                          |
 
@@ -560,10 +591,11 @@ Implements the Sloth AMQP protocol as defined by the upstream [`amqp` source plu
 
 Headers sent with each delayed message:
 
-| Header        | Type                   | Description                                               |
-| ------------- | ---------------------- | --------------------------------------------------------- |
-| `delay-until` | `int64` (unix seconds) | When to deliver the message                               |
-| `target`      | `string` (AMQP URL)    | Response destination: `amqp://<serviceName>/<routingKey>` |
+| Header               | Type                   | Description                                                                                    |
+| -------------------- | ---------------------- | ---------------------------------------------------------------------------------------------- |
+| `delay-until`        | `int64` (unix seconds) | When to deliver the message                                                                    |
+| `target`             | `string` (AMQP URL)    | Response destination: `amqp://<serviceName>/<routingKey>`                                      |
+| `x-sloth-publish-id` | `string` (UUID)        | Matches a returned request to its publish. Sloth ignores it. Not added with `mandatory: false` |
 
 Requests are published to `sloth.direct.exchange.request` with routing key `delay`, `deliveryMode: 2` (persistent) and `contentType: application/json` — the same message properties goamqp's `publishMessage` sets, so requests survive a broker restart while queued ahead of the Sloth consumer.
 
@@ -575,7 +607,7 @@ The wire protocol — exchange names, routing keys, `delay-until` / `target` hea
 - **Explicit listener handle.** `setupDelayedMessageListener` returns `SlothListenerHandle { consumerTag, close() }`. The Go client returns a `goamqp.Setup` function and exposes `ResponseListener(handler, types...)`. The handle makes shutdown order explicit and prevents leaked consumers.
 - **Caller-owned connection.** `slothConnect` returns a `ChannelModel` that the caller owns; `createDelaySender(client)` is a factory that does not take ownership. The Go client's `New()` opens and `Close()` closes the connection. The split lets one connection serve multiple senders/listeners and makes tests trivial. The factory caches one [confirm channel](https://www.rabbitmq.com/docs/confirms#publisher-confirms) for its lifetime — `await sender.send(...)` resolves only after the broker has acknowledged the publish (it rejects on a broker nack), and the channel is transparently re-created if the broker closes or errors it.
 - **Three delay variants.** `delayMinutes`, `delaySeconds`, or `delayUntil: Date` — exactly one per send, enforced by a discriminated union at compile time and by a runtime guard at the system boundary. The Go client takes a single `time.Time`.
-- **Strict ack model.** The listener uses `noAck: false` and explicitly `ack`s on success or `nack(requeue=false)` on handler failure, relying on a broker-configured DLX for retries. The Go client requeues the message when a handler returns an ordinary error, so it is redelivered; it drops or dead-letters only messages it cannot parse or has no handler for, and errors marked as terminal.
+- **Strict ack model.** The listener uses `noAck: false` and explicitly `ack`s on success or `nack(requeue=false)` on handler failure (see [Retrying failed messages](#retrying-failed-messages)). The Go client requeues the message when a handler returns an ordinary error, so it is redelivered; it drops or dead-letters only messages it cannot parse or has no handler for, and errors marked as terminal.
 - **Injected logger.** All logging goes through an injected `SlothLogger` (`NoOpLogger` by default). Nothing is written to `console`.
 
 ## Related
