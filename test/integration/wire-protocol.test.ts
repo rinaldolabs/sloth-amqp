@@ -576,6 +576,58 @@ describe('consume path: opt-in quorum response queue', () => {
   });
 });
 
+describe('consume path: explicit classic response queue', () => {
+  const listenClassic = (classicConfig: SlothConfig): Promise<SlothListenerHandle> =>
+    setupDelayedMessageListener({
+      amqpUrl,
+      config: classicConfig,
+      logger: silentLogger,
+      queueType: 'classic',
+      onMessage: () => Promise.resolve(),
+    });
+
+  it("g. 'classic' gives a classic queue whatever the vhost default is", async () => {
+    const classicConfig: SlothConfig = {
+      serviceName: 'integration-classic',
+      routingKey: 'integration.classic.key',
+    };
+    const handle = await listenClassic(classicConfig);
+    try {
+      const { body } = await mgmt(
+        'GET',
+        `/queues/${vhostPath()}/${encodeURIComponent(getSlothQueueName(classicConfig))}`,
+      );
+      expect(Reflect.get(Object(body), 'type')).toBe('classic');
+      expect(Reflect.get(Object(body), 'arguments')).not.toHaveProperty('x-single-active-consumer');
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it("h. 'classic' attaches to an existing untyped queue only where the vhost default is classic", async () => {
+    const existingConfig: SlothConfig = {
+      serviceName: 'integration-classic-existing',
+      routingKey: 'integration.classic.existing.key',
+    };
+    const untyped = await setupDelayedMessageListener({
+      amqpUrl,
+      config: existingConfig,
+      logger: silentLogger,
+      onMessage: () => Promise.resolve(),
+    });
+    await untyped.close();
+
+    if (leg.vhostDefault === 'classic') {
+      const handle = await listenClassic(existingConfig);
+      await handle.close();
+      return;
+    }
+    const refusal = listenClassic(existingConfig);
+    await expect(refusal).rejects.toBeInstanceOf(SlothConnectError);
+    await expect(refusal).rejects.toThrow('PRECONDITION_FAILED');
+  });
+});
+
 // ─── test d: consumer timeout ────────────────────────────────────────────────
 
 interface LoggedEvent {

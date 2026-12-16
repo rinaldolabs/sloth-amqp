@@ -95,8 +95,8 @@ type SendDelayMessageBase<TData = unknown> = {
 
 export type SendDelayMessageParams<TData = unknown> = SendDelayMessageBase<TData> & DelaySpec;
 
-/** Opt-in response queue type for {@link SlothListenerOptions.queueType}. */
-export type SlothQueueType = 'quorum';
+/** Explicit response queue type for {@link SlothListenerOptions.queueType}. */
+export type SlothQueueType = 'classic' | 'quorum';
 
 /** Options for {@link createDelaySender}. */
 export interface DelaySenderOptions {
@@ -143,7 +143,9 @@ export interface SlothListenerOptions {
   queueExpiresMs?: number;
   /**
    * Response queue type. Omitted: no `x-queue-type` is sent, so the vhost's
-   * default queue type decides (classic on a default broker). `'quorum'`
+   * default queue type decides (classic on a default broker). `'classic'`
+   * declares the queue with `x-queue-type: classic`, whatever the vhost
+   * default is; RabbitMQ does not replicate classic queues. `'quorum'`
    * declares the queue with `x-queue-type: quorum` and
    * `x-single-active-consumer: true`, the default shape Sloth's Go client
    * v1.0.0 and v1.0.1 declare, so a Node and a Go service can share it when
