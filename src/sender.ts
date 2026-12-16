@@ -292,8 +292,6 @@ export const createDelaySender = (
     }
     const body = serializeData(data);
 
-    // Auto-generate a message ID per send unless caller provided one. UUIDs
-    // give consumers a free idempotency key without us implementing dedup.
     const messageId = params.messageId ?? randomUUID();
     const extraHeaders = assertNoReservedHeaders(params.headers, mandatory);
     const publishId = mandatory ? randomUUID() : undefined;
