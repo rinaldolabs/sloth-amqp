@@ -561,7 +561,7 @@ The wire protocol — exchange names, routing keys, `delay-until` / `target` hea
 - **Explicit listener handle.** `setupDelayedMessageListener` returns `SlothListenerHandle { consumerTag, close() }`. The Go client returns a `goamqp.Setup` function and exposes `ResponseListener(handler, types...)`. The handle makes shutdown order explicit and prevents leaked consumers.
 - **Caller-owned connection.** `slothConnect` returns a `ChannelModel` that the caller owns; `createDelaySender(client)` is a factory that does not take ownership. The Go client's `New()` opens and `Close()` closes the connection. The split lets one connection serve multiple senders/listeners and makes tests trivial. The factory caches one [confirm channel](https://www.rabbitmq.com/docs/confirms#publisher-confirms) for its lifetime — `await sender.send(...)` resolves only after the broker has acknowledged the publish (it rejects on a broker nack), and the channel is transparently re-created if the broker closes or errors it.
 - **Three delay variants.** `delayMinutes`, `delaySeconds`, or `delayUntil: Date` — exactly one per send, enforced by a discriminated union at compile time and by a runtime guard at the system boundary. The Go client takes a single `time.Time`.
-- **Strict ack model.** The listener uses `noAck: false` and explicitly `ack`s on success or `nack(requeue=false)` on handler failure, relying on a broker-configured DLX for retries. The Go client uses goamqp's defaults.
+- **Strict ack model.** The listener uses `noAck: false` and explicitly `ack`s on success or `nack(requeue=false)` on handler failure, relying on a broker-configured DLX for retries. The Go client requeues the message when a handler returns an ordinary error, so it is redelivered; it drops or dead-letters only messages it cannot parse or has no handler for, and errors marked as terminal.
 - **Injected logger.** All logging goes through an injected `SlothLogger` (`NoOpLogger` by default). Nothing is written to `console`.
 
 ## Related
@@ -571,10 +571,10 @@ The wire protocol — exchange names, routing keys, `delay-until` / `target` hea
 
 ## Acknowledgements
 
-Built on the work of [Unbound Software AB](https://gitlab.com/unboundsoftware) and [opzkit](https://github.com/opzkit). See [NOTICE](./NOTICE) for the full attribution list. Specifically:
+Built on the work of [opzkit](https://github.com/opzkit) and Unbound Software AB. See [NOTICE](./NOTICE) for the full attribution list. Specifically:
 
-- **[`gitlab.com/unboundsoftware/sloth`](https://gitlab.com/unboundsoftware/sloth)** — the Sloth delayed-message AMQP server (MIT). The wire protocol implemented here (`sloth.direct.exchange.request`, `sloth.headers.exchange.response`, `delay-until` / `target` headers) comes directly from the upstream Sloth `amqp` source plugin.
-- **[`gitlab.com/unboundsoftware/sloth/client-amqp`](https://gitlab.com/unboundsoftware/sloth/client-amqp)** — the canonical Go client (MIT). Used as the API-shape and behavior reference; the [Compared to the Go client](#compared-to-the-go-client) section above documents intentional divergences.
+- **[`codeberg.org/sloth-scheduler/core`](https://codeberg.org/sloth-scheduler/core)** — the Sloth delayed-message AMQP server (MIT). The wire protocol implemented here (`sloth.direct.exchange.request`, `sloth.headers.exchange.response`, `delay-until` / `target` headers) comes directly from the upstream Sloth [`amqp` source plugin](https://codeberg.org/sloth-scheduler/amqp).
+- **[`codeberg.org/sloth-scheduler/client-amqp`](https://codeberg.org/sloth-scheduler/client-amqp)** — the canonical Go client (MIT). Used as the API-shape and behavior reference; the [Compared to the Go client](#compared-to-the-go-client) section above documents intentional divergences.
 - **[`github.com/opzkit/nodeamqp`](https://github.com/opzkit/nodeamqp)** — Node.js AMQP library for event streams and request/response (MIT). The `SlothSetup` composition pattern (passing setup functions to `slothConnect`) and project scaffolding (release-please, conventional commits, `amqplib` as a peer dependency) were modeled on it. The runtime code is independent.
 
 Standards and specs this project follows: [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), [Semantic Versioning 2.0.0](https://semver.org/), [Keep a Changelog](https://keepachangelog.com/), and the [AMQP 0-9-1 protocol](https://www.rabbitmq.com/tutorials/amqp-concepts).

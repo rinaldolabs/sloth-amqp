@@ -12,19 +12,21 @@ repository for the full license text.
 ------------------------------------------------------------------------------
 
 Sloth — delayed-message delivery service (MIT)
-  https://gitlab.com/unboundsoftware/sloth
-  Copyright (c) Unbound Software Development Svenska AB
+  https://codeberg.org/sloth-scheduler/core
+  Copyright (c) 2021 Opzkit
+  (credited to Unbound Software Development Svenska AB before September 2026)
 
   The AMQP wire protocol implemented in this package (request/response
   exchanges, routing keys, "delay-until" and "target" header semantics, queue
   naming conventions) is defined by Sloth's `amqp` source plugin:
-    https://gitlab.com/unboundsoftware/sloth/amqp
+    https://codeberg.org/sloth-scheduler/amqp
 
 ------------------------------------------------------------------------------
 
 sloth/client-amqp — canonical Go client for Sloth (MIT)
-  https://gitlab.com/unboundsoftware/sloth/client-amqp
-  Copyright (c) Unbound Software Development Svenska AB
+  https://codeberg.org/sloth-scheduler/client-amqp
+  Copyright (c) 2021 Opzkit
+  (credited to Unbound Software Development Svenska AB before September 2026)
 
   Used as the API-shape and behavior reference for this TypeScript client.
   Intentional API divergences are documented in README.md ("Compared to the

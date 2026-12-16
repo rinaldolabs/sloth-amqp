@@ -21,7 +21,7 @@
 <!--
   Tick if this PR changes anything observable on the wire (exchange names, routing keys,
   header names or types, queue naming, target URL format). If yes, link to the upstream
-  Sloth server source (gitlab.com/unboundsoftware/sloth/amqp) for verification.
+  Sloth server source (codeberg.org/sloth-scheduler/amqp) for verification.
 -->
 
 - [ ] No wire-protocol change.

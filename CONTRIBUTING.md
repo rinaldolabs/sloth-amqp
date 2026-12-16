@@ -1,7 +1,7 @@
 # Contributing to `@rinaldolabs/sloth-amqp`
 
 Thanks for your interest in improving this package. It's a thin, zero-runtime-dependency
-client for the [Sloth](https://gitlab.com/unboundsoftware/sloth) delayed-message AMQP
+client for the [Sloth](https://codeberg.org/sloth-scheduler) delayed-message AMQP
 service, and it holds a deliberately small, well-tested surface. The bar for changes is
 high; this guide explains how to clear it.
 
