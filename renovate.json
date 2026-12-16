@@ -136,8 +136,8 @@
       ]
     },
     {
-      "description": "engines is a compatibility floor, not a tracked dep",
-      "matchDepTypes": ["engines"],
+      "description": "engines and peerDependencies are compatibility floors, not tracked deps",
+      "matchDepTypes": ["engines", "peerDependencies"],
       "enabled": false
     }
   ]

@@ -19,7 +19,7 @@ This package implements the same wire protocol as [`codeberg.org/sloth-scheduler
 npm install @rinaldolabs/sloth-amqp amqplib
 ```
 
-Requires `amqplib` `^2.0.0` as a peer dependency. The bundled types are checked against TypeScript 6 and 7.
+Requires `amqplib` `^2.4.2` as a peer dependency; earlier versions have [known security issues](https://github.com/amqp-node/amqplib/security/advisories). The bundled types are checked against TypeScript 6 and 7.
 
 The package is **dual-published** as both ESM (`dist/index.js`) and CJS (`dist/index.cjs`) with matching `.d.ts` / `.d.cts` declarations. Node's resolver picks the right format automatically — works out of the box with Node ESM, Vitest, Jest (+ `@swc/jest`), ts-node, Bun, and Deno without any test-runner configuration.
 

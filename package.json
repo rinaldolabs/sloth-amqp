@@ -34,7 +34,7 @@
     "provenance": true
   },
   "peerDependencies": {
-    "amqplib": "^2.4.4"
+    "amqplib": "^2.4.2"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.6",
