@@ -26,6 +26,10 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'npm'
       - run: npm ci --ignore-scripts
-      - uses: wagoid/commitlint-github-action@v6
-        with:
-          configFile: .github/commitlint.config.cjs
+      # The installed CLI, not an action with its own bundled copy: a newer
+      # config-conventional can use rules that an older bundled linter rejects.
+      - name: Lint the PR commits
+        run: npx --no -- commitlint --config .github/commitlint.config.cjs --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
