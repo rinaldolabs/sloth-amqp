@@ -17,6 +17,8 @@ import {
 } from './utils.js';
 import { makeWireEmitter } from './wire.js';
 
+const classicQueueArguments = { 'x-queue-type': 'classic' };
+
 // Matches go-messaging-amqp's default queue, which Sloth's Go client v1.0.0
 // and v1.0.1 declare for the same response queue name.
 const quorumQueueArguments = { 'x-queue-type': 'quorum', 'x-single-active-consumer': true };
@@ -49,8 +51,12 @@ export async function setupDelayedMessageListener({
     throw new SlothValidationError('prefetch must be a non-negative integer');
   }
   const requestedQueueType: unknown = queueType;
-  if (requestedQueueType !== undefined && requestedQueueType !== 'quorum') {
-    throw new SlothValidationError("queueType must be 'quorum' when set");
+  if (
+    requestedQueueType !== undefined &&
+    requestedQueueType !== 'classic' &&
+    requestedQueueType !== 'quorum'
+  ) {
+    throw new SlothValidationError("queueType must be 'classic' or 'quorum' when set");
   }
   if (!Number.isInteger(graceTimeoutMs) || graceTimeoutMs < 0) {
     throw new SlothValidationError('graceTimeoutMs must be a non-negative integer');
@@ -252,6 +258,7 @@ export async function setupDelayedMessageListener({
       channel.assertQueue(queueName, {
         durable: true,
         expires: queueExpiresMs,
+        ...(queueType === 'classic' && { arguments: classicQueueArguments }),
         ...(queueType === 'quorum' && { arguments: quorumQueueArguments }),
       }),
       signal,

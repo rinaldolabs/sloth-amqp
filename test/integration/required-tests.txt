@@ -7,4 +7,6 @@ receives a message published to the response exchange with the matching service 
 delivers only messages whose service header matches; wrong or absent headers are dropped
 nacks without redelivery and keeps consuming subsequent messages
 f. 'quorum' attaches to a Go-like queue and an existing queue without it refuses
+g. 'classic' gives a classic queue whatever the vhost default is
+h. 'classic' attaches to an existing untyped queue only where the vhost default is classic
 d. consumer timeout behaves as the leg expects, with no leaked connection

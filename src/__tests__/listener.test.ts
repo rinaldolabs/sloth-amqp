@@ -269,6 +269,26 @@ describe('setupDelayedMessageListener', () => {
     await handle.close();
   });
 
+  it("declares a classic queue without single active consumer when queueType is 'classic'", async () => {
+    const setupFn = await setup();
+    const handle = await setupFn({
+      amqpUrl: 'amqp://localhost',
+      config: testConfig,
+      onMessage: vi.fn(),
+      logger: mockLogger,
+      queueType: 'classic',
+    });
+    expect(mockChannel.assertQueue).toHaveBeenCalledWith(
+      'sloth.headers.exchange.response.queue.test-service',
+      {
+        durable: true,
+        expires: 5 * 24 * 60 * 60 * 1000,
+        arguments: { 'x-queue-type': 'classic' },
+      },
+    );
+    await handle.close();
+  });
+
   it("declares a quorum queue with single active consumer when queueType is 'quorum'", async () => {
     const setupFn = await setup();
     const handle = await setupFn({
@@ -298,7 +318,7 @@ describe('setupDelayedMessageListener', () => {
         config: testConfig,
         onMessage: vi.fn(),
         logger: mockLogger,
-        queueType: 'classic' as never,
+        queueType: 'stream' as never,
       }),
     ).rejects.toBeInstanceOf(SlothValidationError);
     expect(mockConnect).not.toHaveBeenCalled();
