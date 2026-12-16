@@ -37,6 +37,7 @@ export default tseslint.config(
       'node_modules/**',
       'coverage/**',
       'examples/**',
+      'test/types/**',
       '.github/commitlint.config.cjs',
       'vitest.config.ts',
       'vitest.integration.config.ts',

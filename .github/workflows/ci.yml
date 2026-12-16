@@ -129,6 +129,8 @@ jobs:
           cache: 'npm'
       - run: npm ci --ignore-scripts
       - run: npm run build
+      - name: Type-check the published types as a consumer (TypeScript 6 and 7)
+        run: npm run type-check:consumer
       - name: Validate published shape (publint + attw)
         run: npm run lint:packaging
       - name: Enforce size budget

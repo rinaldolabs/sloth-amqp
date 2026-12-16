@@ -113,6 +113,12 @@
       "matchPackageNames": ["/^@typescript-eslint\\/.+/", "/^typescript-eslint$/"]
     },
     {
+      "description": "Tooling compiler stays on 6.x: typescript-eslint and tsup need the TypeScript 6 API. TypeScript 7 is tracked by the typescript-7 alias",
+      "matchManagers": ["npm"],
+      "matchDepNames": ["typescript"],
+      "allowedVersions": "<6.1.0"
+    },
+    {
       "description": "@commitlint/* co-versioned monorepo",
       "groupName": "commitlint",
       "matchManagers": ["npm"],

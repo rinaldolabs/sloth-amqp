@@ -8,7 +8,8 @@ This is a thin, zero-runtime-dependency library. `amqplib` is a **peer dependenc
 
 ```bash
 npm run build         # tsup → dist/{index.js,index.cjs,index.d.ts,index.d.cts}
-npm run type-check    # tsc --noEmit (esbuild does not type-check)
+npm run type-check    # tsc --noEmit on TypeScript 6 and 7 (esbuild does not type-check)
+npm run type-check:consumer  # published dist types, ESM + CJS, on TypeScript 6 and 7 (build first)
 npm run test          # vitest --watch
 npm run test-once     # vitest single run
 npm run coverage      # vitest run --coverage (must be 100%)
@@ -79,7 +80,7 @@ These constants are not configurable — they're part of the wire contract with 
 
 - **Coverage 100%** — statements, branches, functions, lines, `perFile`
 - **ESLint 0 warnings/errors** — `npm run lint`
-- **TypeScript 0 errors** — `npm run type-check`
+- **TypeScript 0 errors** — `npm run type-check`, and `npm run type-check:consumer` after a build. `typescript` (6.x) is the compiler eslint and tsup load; `typescript-7` is an alias used only for type-checking. Both ship a `tsc` bin, so scripts call them by path, never bare `tsc`
 - **Build clean** — `npm run build` (tsup emits ESM + CJS + types)
 - **`npm audit --omit=dev --audit-level=high` clean**
 - **`npm run lint:lockfile` clean** — host=npm, scheme=https, integrity required

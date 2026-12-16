@@ -19,7 +19,8 @@ These are enforced in CI and must be green before a PR is merged. Run them local
 
 ```bash
 npm run lint          # ESLint — zero warnings/errors
-npm run type-check    # tsc --noEmit — zero errors
+npm run type-check    # tsc --noEmit on TypeScript 6 and 7 — zero errors
+npm run type-check:consumer  # published types on TypeScript 6 and 7 (build first)
 npm run coverage      # vitest --coverage — must be 100% (statements/branches/functions/lines, perFile)
 npm run build         # tsup — emits dist/{index.js,index.cjs,index.d.ts,index.d.cts}
 npm run lint:packaging # publint + are-the-types-wrong (node16 profile)
