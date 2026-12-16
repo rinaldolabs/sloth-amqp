@@ -55,21 +55,20 @@ type SendDelayMessageBase<TData = unknown> = {
   /** Optional minimum level for this library's log calls. Caller's logger is otherwise untouched. */
   logLevel?: SlothLogLevel;
   /**
-   * Override the auto-generated message ID. By default, every send gets a
-   * fresh `crypto.randomUUID()` published as AMQP `messageId`. Provide your
-   * own when you need deterministic IDs for idempotency stores.
+   * Override the auto-generated message ID (`crypto.randomUUID()`), published
+   * as AMQP `messageId` on the request. Sloth does not pass it on to the
+   * consumer: put an idempotency key in `data`.
    */
   messageId?: string;
   /**
-   * Optional correlation ID for tracking related messages across services.
-   * Forwarded as the AMQP `correlationId` property; consumers can read it
-   * via `message.properties.correlationId`.
+   * Optional correlation ID, published as AMQP `correlationId` on the request
+   * and included in the sender's log lines. Sloth does not pass it on to the
+   * consumer: put it in `data` if the consumer needs it.
    */
   correlationId?: string;
   /**
-   * Extra AMQP headers merged onto the published message. Use this to forward
-   * W3C trace context (`traceparent`, `tracestate`) so distributed traces
-   * survive the Sloth hop.
+   * Extra AMQP headers merged onto the request. Sloth does not pass them on to
+   * the consumer: put trace context (`traceparent`, `tracestate`) in `data`.
    *
    * The headers `delay-until` and `target` are reserved by the Sloth wire
    * protocol — passing them here throws before any AMQP work happens.
@@ -79,10 +78,9 @@ type SendDelayMessageBase<TData = unknown> = {
   onWireMessage?: OnWireMessage;
   /**
    * Bounds the wait for the broker's publish confirm. On expiry `send` rejects
-   * with a `SlothTimeoutError`. **At-least-once caveat:** a timed-out publish
-   * may still have reached the broker — design consumers to be idempotent. The
-   * cached channel is kept (the message may yet confirm); only a broker
-   * error/close recreates it.
+   * with a `SlothTimeoutError`. A timed-out publish may still have reached the
+   * broker, so design consumers to be idempotent. The cached channel is kept
+   * (the message may yet confirm); only a broker error/close recreates it.
    */
   timeoutMs?: number;
   /**
@@ -181,9 +179,9 @@ export interface SlothListenerOptions {
    * settle after cancelling the consumer, before closing the channel. Defaults
    * to `10_000` (10s). A clean drain avoids the broker requeuing
    * still-processing messages (which would redeliver them with
-   * `redelivered: true` on next connect). Delivery is at-least-once regardless,
-   * so handlers must be idempotent. Must be a non-negative integer; `0` skips
-   * the wait.
+   * `redelivered: true` on next connect). A message can be delivered more than
+   * once regardless, so handlers must be idempotent. Must be a non-negative
+   * integer; `0` skips the wait.
    */
   graceTimeoutMs?: number;
 }

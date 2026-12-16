@@ -88,7 +88,7 @@ Optional fields on every variant:
 
 All variants are validated before any AMQP work happens: positive and finite numbers, valid `Date`, capped at ~100 years (`MAX_DELAY_SECONDS`). A `delayUntil` in the past is logged at `warn` and still published — Sloth will deliver immediately, matching the upstream Go client's behavior. If you set `logLevel: 'error'` (or wrap with `withLogLevel(..., 'error')`), this warning is suppressed; use `'warn'` or lower if you want to see past-date schedules.
 
-> **Publish timeout & at-least-once.** Without `timeoutMs`/`signal`, `send` resolves only when the broker confirms (or the channel closes). On a black-hole partition (socket alive but no confirm) it can hang until heartbeats trip the channel — and **indefinitely** if the connection was opened with `heartbeat: 0`, which genuinely disables heartbeats on amqplib v2. Set `timeoutMs` to bound this. **A timed-out publish may still have reached the broker** — delivery is at-least-once, so make consumers idempotent. A timeout does not recreate the cached channel (the message may yet confirm); only a broker error/close does.
+> **Publish timeout & duplicates.** Without `timeoutMs`/`signal`, `send` resolves only when the broker confirms (or the channel closes). On a black-hole partition (socket alive but no confirm) it can hang until heartbeats trip the channel — and **indefinitely** if the connection was opened with `heartbeat: 0`, which genuinely disables heartbeats on amqplib v2. Set `timeoutMs` to bound this. **A timed-out publish may still have reached the broker**, so sending again can deliver the message twice: make consumers idempotent. A timeout does not recreate the cached channel (the message may yet confirm); only a broker error/close does.
 
 > **Unroutable requests (opt-in `mandatory`).** By default a request that no queue receives (Sloth not running on this broker yet, or its request queue expired after 5 idle days) is confirmed and dropped, so `send` resolves. Pass `createDelaySender(client, { mandatory: true })` to make such a send reject with a `SlothPublishError` instead; this is worth turning on before switching to a fresh broker. With the option on, each publish carries an `x-sloth-publish-id` header (matching the broker's return to its confirm), and passing that header yourself throws. A `mandatory` value that is not a boolean throws `SlothValidationError` when the sender is created. A resolved send then means the request reached at least one queue and was confirmed, not that Sloth has processed it.
 
@@ -102,13 +102,27 @@ const config = { serviceName: 'my-service', routingKey: 'my.delayed' };
 const amqpUrl = process.env.AMQP_URL;
 if (!amqpUrl) throw new Error('AMQP_URL must be set');
 
+interface Job {
+  key: string;
+  userId: string;
+}
+
+const dispatch = async (job: Job): Promise<void> => {
+  switch (job.key) {
+    case 'user.verify':
+      await verifyUser(job.userId);
+      break;
+    default:
+      throw new Error(`unknown message type: ${job.key}`);
+  }
+};
+
 const handle = await setupDelayedMessageListener({
   amqpUrl,
   config,
   logger: myLogger, // optional — defaults to NoOpLogger
   onMessage: async (message) => {
-    const data = JSON.parse(message.content.toString()) as { key: string };
-    // dispatch on data.key here
+    await dispatch(JSON.parse(message.content.toString()) as Job);
   },
   onClosed: (reason) => {
     // The listener died without close() being called — see the supervision
@@ -141,7 +155,9 @@ Optional fields on `setupDelayedMessageListener`:
 | `onClosed`       | `(reason: SlothListenerClosedReason) => void` | —       | Opt-in death notification — see the supervision note below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `queueType`      | `'classic' \| 'quorum'`                       | omitted | Omitted: no `x-queue-type` is sent and the vhost default decides (classic on a default broker). `'classic'` adds `x-queue-type: classic`, so the queue is classic whatever the vhost default is. `'quorum'` adds `x-queue-type: quorum` and `x-single-active-consumer: true`, the response queue Sloth's Go client v1.0.0 and v1.0.1 declare by default (a different `x-expires` or a dead-letter option on the Go side still differs). A queue keeps the type it was created with. Any other value throws `SlothValidationError`. |
 
-> **Shutdown & at-least-once.** `handle.close()` cancels the consumer (no new deliveries), waits up to `graceTimeoutMs` for in-flight handlers to finish, then closes the channel and connection. A clean drain avoids the broker requeuing messages a handler was mid-way through — but if a handler is still running when the grace period elapses (or you set `graceTimeoutMs: 0`), its message is requeued and redelivered (`redelivered: true`) on next connect. Delivery is at-least-once either way, so handlers must be idempotent.
+> **Several message types.** All listeners with the same `serviceName` on a vhost share one queue, and each message goes to one of them. `config.routingKey` is required but does not filter, so every listener, Go services included, must handle every type. Replicas share the work, unless `queueType: 'quorum'` turns on single active consumer: then one is active and the others stand by. Switch on a field in `data` or on `message.fields.routingKey`, and throw on unknown types: returning normally acks the message and loses it.
+
+> **Shutdown & redelivery.** `handle.close()` cancels the consumer (no new deliveries), waits up to `graceTimeoutMs` for in-flight handlers to finish, then closes the channel and connection. A clean drain avoids the broker requeuing messages a handler was mid-way through — but if a handler is still running when the grace period elapses (or you set `graceTimeoutMs: 0`), its message is requeued and redelivered (`redelivered: true`) on next connect. A message can be delivered more than once either way, so handlers must be idempotent.
 
 > **Supervision — the listener does not reconnect.** The listener owns an internal AMQP connection; if that connection drops (broker restart, heartbeat timeout), the broker closes the channel, or the consumer is cancelled server-side (queue deleted, node failover), the consumer is **dead** and no further messages arrive. The library logs the event and — if you passed `onClosed` — calls it exactly once with the reason (`'connection-closed'` | `'channel-closed'` | `'consumer-cancelled'`; never for your own `close()`). Production deployments must react: re-run `setupDelayedMessageListener` with backoff, or exit and let the orchestrator restart the process. Note that `ping()` probes the **sender's** connection, not the listener's — a dead listener does not fail your readiness probe by itself.
 
@@ -165,31 +181,29 @@ app.get('/readyz', async (_req, res) => {
 });
 ```
 
-The probe completes if and only if (1) the broker accepts a new channel on the existing connection and (2) the Sloth request exchange exists. `ping` accepts the same `signal` / `timeoutMs` as the other entry points.
+The probe completes if and only if (1) the broker accepts a new channel on the existing connection and (2) the Sloth request exchange exists. It does not tell you whether Sloth is running: the exchange is durable, and this library's sender creates it too. `ping` accepts the same `signal` / `timeoutMs` as the other entry points.
 
 ### Tracing and message identity
 
-Every `send` publishes the message with an auto-generated `messageId` (UUID via `node:crypto`'s `randomUUID`) on the AMQP basic properties. Consumers read it via `message.properties.messageId` — useful as a free idempotency key. Callers can override with their own ID for deterministic dedup.
+Sloth keeps only the delivery time, the target and your `data`. `messageId` (a generated UUID unless you pass your own), `correlationId` and extra `headers` are set on the request, where the [wire-message tap](#wire-message-tap) shows them, but never reach the consumer. The `messageId` and `correlationId` fields in the listener's log events are therefore empty for messages from Sloth.
 
-`correlationId` is forwarded to AMQP basic properties when set; consumers read it via `message.properties.correlationId`.
-
-For distributed tracing, pass W3C trace context as headers — they survive the Sloth hop without the package taking an OpenTelemetry dependency:
+Put everything the consumer needs in `data`, including a job ID, any correlation ID and the trace context:
 
 ```ts
 import { context, propagation } from '@opentelemetry/api';
 
-const carrier: Record<string, string> = {};
-propagation.inject(context.active(), carrier);
+const trace: Record<string, string> = {};
+propagation.inject(context.active(), trace);
 
 await send({
-  data,
+  data: { key: 'user.verify', userId: '123', jobId: 'verify-123', trace },
   config,
   delaySeconds: 60,
   logger,
-  correlationId: 'order-abc-123',
-  headers: carrier, // forwards traceparent, tracestate
 });
 ```
+
+To continue the trace, add `trace` to the consumer's `Job` type and run the handler in the extracted context: `context.with(propagation.extract(context.active(), job.trace), () => dispatch(job))`. Use your own job ID to spot duplicates: the `cloudEvents:id` header on a delivery is new each time Sloth publishes.
 
 The headers `delay-until` and `target` are reserved by the Sloth wire protocol — passing them throws before any AMQP work happens.
 
@@ -447,6 +461,8 @@ On a vhost whose default is classic, adding `queueType: 'classic'` to a running 
 - **Broker alarms (`blocked`).** When RabbitMQ hits a resource alarm it accepts publishes but stalls confirms. A `send` with `timeoutMs` then rejects with `SlothTimeoutError` even though the broker is up. Subscribe to `client.on('blocked', ...)` / `'unblocked'` on the connection to tell the two apart in dashboards.
 - **Back-pressure.** When the channel's write buffer is full, `publish` queues in memory and the library logs `sloth.publish.back_pressured` (it does not wait for `'drain'`). Sequential `await send(...)` callers are naturally throttled by the confirm; bound your own concurrency if you fire many unawaited sends.
 - **Clock skew.** `delayMinutes`/`delaySeconds` are resolved to an absolute `delay-until` timestamp using the **producer's** clock. If your hosts drift, delivery drifts with them — use `delayUntil` with a trusted clock source when exact wall-clock delivery matters.
+- **Start the listener before the first message is due.** If the response queue is missing when a message comes due, the message is lost without an error. The listener creates the queue, which expires after `queueExpiresMs` (default 5 days) without a consumer. Before the first start, pick a value above your longest downtime. An existing queue refuses a different value (`406`), so changing it later means draining, deleting and recreating the queue, and messages that come due in between are lost. Keep the default if a Go service shares the queue.
+- **Upgrading Sloth from before v1.0.** v1 won't start on a request queue declared with the old arguments (`406 PRECONDITION_FAILED`). Pause every sender, retries included, let the old Sloth empty `sloth.direct.exchange.request.queue`, and stop all its instances. Delete the queue only if it is still empty, then start v1. Resume the senders once v1 has recreated the queue and its `delay` binding. Jobs already scheduled survive the restart only if Sloth's store is persistent.
 
 Everything below is re-exported from the package root.
 
@@ -528,8 +544,6 @@ import type {
 | Auto-recreate channel on broker error/close (sender) | ✅                         | manual               | ✅                        | n/a                 |
 | Listener death notification (`onClosed`)             | ✅ opt-in callback         | manual               | event-based               | n/a                 |
 | `AbortSignal` + `timeoutMs` on connect/setup         | ✅ verbatim WHATWG reasons | ❌                   | ❌                        | partial             |
-| `messageId` auto-UUID + `correlationId` propagation  | ✅                         | manual               | manual                    | ✅                  |
-| W3C trace-context (`traceparent`) header passthrough | ✅ via `headers`           | manual               | manual                    | partial             |
 | Health-check helper (`ping`)                         | ✅                         | manual               | manual                    | n/a                 |
 | Dual ESM + CJS published                             | ✅                         | ✅                   | ✅                        | ✅                  |
 | Built-in TypeScript types (no `@types/*`)            | ✅                         | ✅                   | ✅                        | ✅                  |
