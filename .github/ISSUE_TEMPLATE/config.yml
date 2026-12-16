@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/rinaldolabs/sloth-amqp/security/advisories/new
     about: Report security issues privately via GitHub's private vulnerability reporting.
   - name: Sloth server (Go)
-    url: https://gitlab.com/unboundsoftware/sloth
+    url: https://codeberg.org/sloth-scheduler/core
     about: Issues with the Sloth server itself (delay logic, exchanges, wire protocol) belong upstream.

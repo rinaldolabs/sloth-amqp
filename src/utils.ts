@@ -3,7 +3,7 @@ import { SlothValidationError } from './errors.js';
 
 // Wire protocol constants for the Sloth amqp source plugin.
 // See: ServiceRequestConsumer("delay", ...) and PublishServiceResponse(...) in
-// gitlab.com/unboundsoftware/sloth/amqp/amqp.go
+// codeberg.org/sloth-scheduler/amqp (amqp.go)
 export const slothRequestExchangeName = 'sloth.direct.exchange.request';
 export const slothResponseExchangeName = 'sloth.headers.exchange.response';
 
@@ -25,7 +25,7 @@ export const defaultListenerGraceTimeoutMs = 10_000;
 
 // SlothConfig mirrors the Go client's New(serviceName, amqpURL, ...mappings) signature:
 // serviceName and routingKey are mandatory — the Sloth server uses them to route the response
-// back to the correct queue. gitlab.com/unboundsoftware/sloth/client-amqp/client.go
+// back to the correct queue. codeberg.org/sloth-scheduler/client-amqp (client.go)
 export interface SlothConfig {
   serviceName: string;
   routingKey: string;
@@ -70,7 +70,7 @@ export const slothClientProperties = (params: {
 
 // target header format: amqp://{serviceName}/{routingKey} — the Sloth server parses this with
 // url.Parse and uses parsed.Path[1:] as the routing key, so a trailing slash would corrupt it.
-// See gitlab.com/unboundsoftware/sloth/amqp/amqp.go (Sink.Publish).
+// See codeberg.org/sloth-scheduler/amqp (amqp.go, Sink.Publish).
 export const getSlothTarget = (config: SlothConfig): string => {
   assertSafeSlothConfig(config);
   return `amqp://${config.serviceName}/${config.routingKey}`;
