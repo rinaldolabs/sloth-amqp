@@ -2,12 +2,8 @@
 
 [![CI](https://github.com/rinaldolabs/sloth-amqp/actions/workflows/ci.yml/badge.svg)](https://github.com/rinaldolabs/sloth-amqp/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/@rinaldolabs/sloth-amqp.svg)](https://www.npmjs.com/package/@rinaldolabs/sloth-amqp)
-[![install size](https://packagephobia.com/badge?p=@rinaldolabs/sloth-amqp)](https://packagephobia.com/result?p=@rinaldolabs/sloth-amqp)
-[![bundle size](https://img.shields.io/badge/bundle-~4KB%20br-brightgreen)](./.size-limit.cjs)
-[![types: built-in](https://img.shields.io/badge/types-built--in-blue)](./src/index.ts)
 [![Node](https://img.shields.io/node/v/@rinaldolabs/sloth-amqp)](./package.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
-[![provenance](https://img.shields.io/badge/npm-provenance-blueviolet)](https://docs.npmjs.com/generating-provenance-statements)
 
 Node.js TypeScript client for [Sloth](https://codeberg.org/sloth-scheduler) — a delayed-message delivery service over AMQP/RabbitMQ.
 
@@ -565,25 +561,6 @@ import type {
   SlothWireOutbound,
 } from '@rinaldolabs/sloth-amqp';
 ```
-
-## Why this and not …
-
-| Capability                                           | `@rinaldolabs/sloth-amqp`  | `amqplib` raw        | `amqp-connection-manager` | `bullmq`            |
-| ---------------------------------------------------- | -------------------------- | -------------------- | ------------------------- | ------------------- |
-| Sloth wire protocol (delayed messages over AMQP)     | ✅ first-class             | ❌ build it yourself | ❌ build it yourself      | ❌ different system |
-| Confirm-channel publish with broker ack              | ✅ auto                    | manual               | ✅                        | n/a                 |
-| Auto-recreate channel on broker error/close (sender) | ✅                         | manual               | ✅                        | n/a                 |
-| Listener death notification (`onClosed`)             | ✅ opt-in callback         | manual               | event-based               | n/a                 |
-| `AbortSignal` + `timeoutMs` on connect/setup         | ✅ verbatim WHATWG reasons | ❌                   | ❌                        | partial             |
-| Health-check helper (`ping`)                         | ✅                         | manual               | manual                    | n/a                 |
-| Dual ESM + CJS published                             | ✅                         | ✅                   | ✅                        | ✅                  |
-| Built-in TypeScript types (no `@types/*`)            | ✅                         | ✅                   | ✅                        | ✅                  |
-| Zero runtime dependencies                            | ✅ (amqplib is a peer dep) | n/a                  | adds promise-breaker      | many                |
-| Object-first structured log events                   | ✅ stable contract         | n/a                  | n/a                       | partial             |
-| Bundle size (minified+brotli)                        | ~4 KB per format           | n/a                  | larger                    | much larger         |
-| npm provenance (Sigstore)                            | ✅                         | varies               | varies                    | varies              |
-
-`amqplib` is a peer dependency, not a competitor — this package is a thin layer on top. The comparison is for "what can I drop in without rebuilding the same wheels every consumer of `amqplib` builds."
 
 ## Wire compatibility
 

@@ -50,8 +50,8 @@ jobs:
           - { version: '4.2.9', vhost: quorum, timeout_expect: channel-closed } # renovate: rabbitmq
           - { version: '4.3.9', vhost: classic, timeout_expect: none } # renovate: rabbitmq
           - { version: '4.3.9', vhost: quorum, timeout_expect: consumer-cancelled } # renovate: rabbitmq
-          - { version: '4.4.0', vhost: classic, timeout_expect: none } # renovate: rabbitmq
-          - { version: '4.4.0', vhost: quorum, timeout_expect: consumer-cancelled } # renovate: rabbitmq
+          - { version: '4.4.2', vhost: classic, timeout_expect: none } # renovate: rabbitmq
+          - { version: '4.4.2', vhost: quorum, timeout_expect: consumer-cancelled } # renovate: rabbitmq
     steps:
       - uses: actions/checkout@v7
         with:
