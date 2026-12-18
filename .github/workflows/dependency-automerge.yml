@@ -37,7 +37,7 @@ jobs:
       # the same GitHub App as release.yml (vars.RELEASE_APP_ID +
       # secrets.RELEASE_APP_PRIVATE_KEY) fixes the cascade — until then, the
       # merge step falls back to github.token.
-      - uses: actions/create-github-app-token@v2
+      - uses: actions/create-github-app-token@v3
         if: vars.RELEASE_APP_ID != ''
         id: app-token
         with:
