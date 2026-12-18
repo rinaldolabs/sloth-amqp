@@ -29,7 +29,7 @@ jobs:
       # this workflow. Wiring a GitHub App (vars.RELEASE_APP_ID +
       # secrets.RELEASE_APP_PRIVATE_KEY) lifts that limitation without workflow
       # edits — until then, the steps below fall back to github.token.
-      - uses: actions/create-github-app-token@v2
+      - uses: actions/create-github-app-token@v3
         if: vars.RELEASE_APP_ID != ''
         id: app-token
         with:
