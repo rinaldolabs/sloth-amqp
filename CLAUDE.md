@@ -49,7 +49,7 @@ This package implements a single messaging pattern: **delayed-message request/re
 - **`index.ts`** — public-API barrel; excluded from coverage.
 - **`__tests__/`** — co-located vitest specs (one per module).
 
-Integration tests live under `test/integration/` and run against a real RabbitMQ container via testcontainers — see `npm run test:integration`. They are excluded from the unit-coverage gate. CI runs them once per leg (RabbitMQ 3.13.7, 4.2.5, 4.2.9, 4.3.7, 4.4.0, each with a classic and a quorum default vhost) via `RABBITMQ_VERSION`, `RABBITMQ_VHOST_DEFAULT` and `TIMEOUT_EXPECT`; locally they default to 4.4.0 classic. A `jq` gate checks that every test in `test/integration/required-tests.txt` passed and none was skipped.
+Integration tests live under `test/integration/` and run against a real RabbitMQ container via testcontainers — see `npm run test:integration`. They are excluded from the unit-coverage gate. CI runs them once per leg (the RabbitMQ versions in `.github/workflows/integration.yml`, each with a classic and a quorum default vhost) via `RABBITMQ_VERSION`, `RABBITMQ_VHOST_DEFAULT` and `TIMEOUT_EXPECT`; locally they default to 4.4.0 classic. A `jq` gate checks that every test in `test/integration/required-tests.txt` passed and none was skipped.
 
 ## Sloth wire protocol
 
