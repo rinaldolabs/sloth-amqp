@@ -455,7 +455,7 @@ A `clientProperties` key inside `socketOptions` is merged underneath the dedicat
 
 ## RabbitMQ versions
 
-The same code runs on every supported broker; the library never checks the broker version. It asks only for per-consumer prefetch and durable queues, so the features RabbitMQ 4.3 denies by default (global QoS, transient non-exclusive queues) are not used. CI runs the integration suite against RabbitMQ 3.13.7, 4.2.5, 4.2.9, 4.3.7 and 4.4.0, each with a classic and a quorum default vhost. The suite uses a stand-in for the Sloth server, so it proves this library's wire behaviour, not a Sloth deployment end to end.
+The same code runs on every supported broker; the library never checks the broker version. It asks only for per-consumer prefetch and durable queues, so the features RabbitMQ 4.3 denies by default (global QoS, transient non-exclusive queues) are not used. CI runs the integration suite against RabbitMQ 3.13, 4.2, 4.3 and 4.4 ([exact versions](https://github.com/rinaldolabs/sloth-amqp/blob/main/.github/workflows/integration.yml)), each with a classic and a quorum default vhost. The suite uses a stand-in for the Sloth server, so it proves this library's wire behaviour, not a Sloth deployment end to end.
 
 What still differs between broker versions:
 
@@ -487,9 +487,9 @@ The queue name comes from `serviceName`, so a new `serviceName` gives you a new 
 
 1. Start a listener with a new `serviceName`, for example `orders-v2`, and the new `queueType`. Leave the old listener running with its old settings.
 2. Change every sender to the new `serviceName`, including retries sent from the old listener's handler.
-3. Keep the old listener until the last message scheduled for the old name has been handled, then close it. Its queue expires after `queueExpiresMs`.
+3. Keep the old listener until the last message scheduled for the old name has been handled, then close it. An empty queue doesn't show this, because Sloth holds messages until they are due: wait at least your longest delay after the last send to the old name, then check that the queue is empty. The queue expires after `queueExpiresMs`.
 
-To roll back, point the senders at the old name again and keep the new listener until its messages are handled.
+To roll back, do the same steps in the other direction. If the old listener is closed, start it with its old settings and wait until it is ready before you change the senders: its queue may have expired, and messages that come due without a queue are lost.
 
 Before step 1, check that [policies](https://www.rabbitmq.com/docs/policies) (a dead-letter exchange, for example) and user permissions that match on the queue name also match the new one. If a Go service uses the same `serviceName`, move it too.
 
