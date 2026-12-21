@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/rinaldolabs/sloth-amqp/compare/v0.2.0...v0.2.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** require amqplib 2.4.2 or later ([#466](https://github.com/rinaldolabs/sloth-amqp/issues/466)) ([b6d0b1c](https://github.com/rinaldolabs/sloth-amqp/commit/b6d0b1cea62e0c99063f93328f2e5985774ef2f7))
+
 ## [0.2.0](https://github.com/rinaldolabs/sloth-amqp/compare/v0.1.0...v0.2.0) (2026-12-16)
 
 
