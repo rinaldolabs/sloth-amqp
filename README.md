@@ -468,7 +468,7 @@ What still differs between broker versions:
 
 In every timeout case the message goes back to the queue and is redelivered, so close the old handle, start a new listener and keep handlers idempotent. The 4.3 and 4.4 quorum row was tested on 4.3.7 and 4.4.0 (earlier 4.3 patches are not tested), and a broker configured with `consumer_timeout_response = close_channel` closes the channel instead. `nack(requeue=false)` drops a message unless a dead-letter exchange is configured on the queue or by policy.
 
-On a vhost whose default queue type is quorum, a listener without `queueType` gets a quorum queue, which works because the listener's prefetch is per consumer. A queue keeps its type and arguments: an existing queue refuses a declaration with different ones (`406 PRECONDITION_FAILED`), so a Node listener and a Go v1.0.0 or v1.0.1 service sharing a `serviceName` must both use the quorum shape with the default `x-expires`, and switching an existing queue needs a drain or a fresh broker.
+On a vhost whose default queue type is quorum, a listener without `queueType` gets a quorum queue, which works because the listener's prefetch is per consumer. A queue keeps its type and arguments: an existing queue refuses a declaration with different ones (`406 PRECONDITION_FAILED`), so a Node listener and a Go v1.0.0 or v1.0.1 service sharing a `serviceName` must both use the quorum shape with the default `x-expires`, and an existing queue can't change type. To move a running service, see [Switching between classic and quorum](#switching-between-classic-and-quorum).
 
 Set `queueType` when the type must not depend on the vhost. RabbitMQ replicates quorum queues but not classic ones, so prefer `'quorum'` when losing a node must not lose messages. What happens when a listener meets an existing queue that an earlier listener declared with the same `queueExpiresMs`:
 
@@ -480,6 +480,18 @@ Set `queueType` when the type must not depend on the vhost. RabbitMQ replicates 
 | `'quorum'`             | omitted or `'classic'` | Refused (`406`)       | Refused (`406`)      |
 
 On a vhost whose default is classic, adding `queueType: 'classic'` to a running service therefore needs no migration.
+
+### Switching between classic and quorum
+
+The queue name comes from `serviceName`, so a new `serviceName` gives you a new queue of the other type next to the old one. Each message goes only to the service it was sent to, so nothing has to stop and the switch itself causes no duplicates. The steps are the same in both directions:
+
+1. Start a listener with a new `serviceName`, for example `orders-v2`, and the new `queueType`. Leave the old listener running with its old settings.
+2. Change every sender to the new `serviceName`, including retries sent from the old listener's handler.
+3. Keep the old listener until the last message scheduled for the old name has been handled, then close it. Its queue expires after `queueExpiresMs`.
+
+To roll back, point the senders at the old name again and keep the new listener until its messages are handled.
+
+Before step 1, check that [policies](https://www.rabbitmq.com/docs/policies) (a dead-letter exchange, for example) and user permissions that match on the queue name also match the new one. If a Go service uses the same `serviceName`, move it too.
 
 ## Operating in production
 
