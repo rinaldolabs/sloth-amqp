@@ -123,9 +123,10 @@
       "matchPackageNames": ["size-limit", "@size-limit/**"]
     },
     {
-      "description": "GitHub Actions together",
+      "description": "GitHub Actions together, without runner images and tool versions",
       "groupName": "GitHub Actions",
-      "matchManagers": ["github-actions"]
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["action"]
     },
     {
       "description": "engines and peerDependencies are compatibility floors, not tracked deps",

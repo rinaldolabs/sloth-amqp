@@ -13,6 +13,7 @@ on:
       - 'test/integration/**'
       - 'package.json'
       - 'package-lock.json'
+      - '.nvmrc'
       - '.github/workflows/integration.yml'
   push:
     branches: [main]
@@ -21,6 +22,7 @@ on:
       - 'test/integration/**'
       - 'package.json'
       - 'package-lock.json'
+      - '.nvmrc'
       - '.github/workflows/integration.yml'
   workflow_dispatch:
 
