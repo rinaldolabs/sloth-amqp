@@ -5,6 +5,7 @@
   "semanticCommits": "enabled",
   "semanticCommitType": "chore",
   "platformAutomerge": false,
+  "automergeStrategy": "squash",
   "rebaseWhen": "behind-base-branch",
   "prNotPendingHours": 0,
   "minimumReleaseAge": "3 days",
@@ -54,6 +55,7 @@
     },
     {
       "description": "RabbitMQ matrix lines: a local lookup found no release timestamp for these tags, so the global minimumReleaseAge held every update as pending; this drops the 3-day wait for them. Patches get their own branch so a blocked minor cannot swallow them",
+      "groupName": "RabbitMQ",
       "matchDatasources": ["docker"],
       "matchDepNames": ["rabbitmq"],
       "minimumReleaseAge": null,
@@ -69,31 +71,14 @@
       "enabled": false
     },
     {
-      "description": "Auto-merge minor/patch for production deps",
-      "matchManagers": ["npm"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "automerge": false,
-      "labels": ["deps", "automerge"]
+      "description": "Renovate merges these itself once every check has passed; majors wait for a person",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "lockFileMaintenance"],
+      "automerge": true
     },
     {
-      "description": "Auto-merge all devDependency updates (low risk)",
-      "matchManagers": ["npm"],
-      "matchDepTypes": ["devDependencies"],
-      "automerge": false,
-      "labels": ["deps", "automerge"]
-    },
-    {
-      "description": "Auto-merge minor/patch GitHub Actions updates",
-      "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch", "digest"],
-      "automerge": false,
-      "labels": ["deps", "github-actions", "automerge"]
-    },
-    {
-      "description": "Block automerge for majors",
+      "description": "Mark majors, which are never auto-merged",
       "matchUpdateTypes": ["major"],
-      "automerge": false,
-      "labels": ["deps", "major"]
+      "addLabels": ["major"]
     },
     {
       "description": "Bypass minimumReleaseAge for lockfile maintenance",
@@ -105,12 +90,6 @@
       "groupName": "vite-vitest",
       "matchManagers": ["npm"],
       "matchPackageNames": ["/^vite$/", "/^vitest$/", "/^@vitest\\/.+/", "/^vite-/"]
-    },
-    {
-      "description": "@typescript-eslint/* co-versioned monorepo",
-      "groupName": "typescript-eslint",
-      "matchManagers": ["npm"],
-      "matchPackageNames": ["/^@typescript-eslint\\/.+/", "/^typescript-eslint$/"]
     },
     {
       "description": "Tooling compiler stays on 6.x: typescript-eslint and tsup need the TypeScript 6 API. TypeScript 7 is tracked by the typescript-7 alias",
@@ -125,15 +104,29 @@
       "matchPackageNames": ["/^@commitlint\\//"]
     },
     {
-      "description": "eslint core + plugins together",
+      "description": "eslint core, plugins and typescript-eslint together",
       "groupName": "eslint",
       "matchManagers": ["npm"],
       "matchPackageNames": [
         "/^eslint$/",
         "/^@eslint\\/.+/",
         "/^eslint-plugin-/",
-        "/^eslint-config-/"
+        "/^eslint-config-/",
+        "/^@typescript-eslint\\/.+/",
+        "/^typescript-eslint$/"
       ]
+    },
+    {
+      "description": "size-limit and its presets are co-versioned",
+      "groupName": "size-limit",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["size-limit", "@size-limit/**"]
+    },
+    {
+      "description": "GitHub Actions together, without runner images and tool versions",
+      "groupName": "GitHub Actions",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["action"]
     },
     {
       "description": "engines and peerDependencies are compatibility floors, not tracked deps",

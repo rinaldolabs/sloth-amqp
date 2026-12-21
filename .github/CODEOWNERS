@@ -1,0 +1,8 @@
+* @emilri
+
+# Renovate's files. GitHub Apps can't be code owners, so these have no owner:
+# Renovate can then update and merge them without requesting a review.
+/package.json
+/package-lock.json
+/.nvmrc
+/.github/workflows/
